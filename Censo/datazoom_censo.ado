@@ -2029,7 +2029,14 @@ else if `ano' == 2022 {
 					gen ano = 2022
 					label_censo22, registro(pess) `pub22' `con22'
 					
-					save CENSO22_`UF'_pes_pub, replace
+					if "`comp'" != "" {
+						gen double munic = .
+						label var munic "município não divulgado nos microdados públicos"
+						compat_censo22pess, pub22
+						display as input "Salvando dados públicos de pessoas de `ano' `UF' compatibilizados (geografia UF) ..."
+						save CENSO22_`UF'_pes_pub_comp, replace
+					}
+					else save CENSO22_`UF'_pes_pub, replace
 					} 
 					else {
 					if "`con22'"!="" {
@@ -2109,7 +2116,14 @@ else if `ano' == 2022 {
 					gen ano = 2022
 					label_censo22, registro(dom) `pub22' `con22'
 					
-					save CENSO22_`UF'_dom_pub, replace
+					if "`comp'" != "" {
+						gen double munic = .
+						label var munic "município não divulgado nos microdados públicos"
+						compat_censo22dom, pub22
+						display as input "Salvando dados públicos de domicílios de `ano' `UF' compatibilizados (geografia UF) ..."
+						save CENSO22_`UF'_dom_pub_comp, replace
+					}
+					else save CENSO22_`UF'_dom_pub, replace
 					
 					} 
 					else {
@@ -3852,7 +3866,9 @@ if "`pub22'" != "" {
 
 /* Variáveis de domicílio não utilizadas */
 
-drop D0030 D0040 D0050 D0060 D0070 D0080 D0090 D0160 D0170 D0171 D0180 D0181 D0240 D0290 D0330 D0340 D0360 D0390 D0400 D0410 MD*
+foreach var in D0030 D0040 D0050 D0060 D0070 D0080 D0090 D0160 D0170 D0171 D0180 D0181 D0240 D0290 D0330 D0340 D0360 D0390 D0400 D0410 MD* {
+	capture drop `var'
+}
 
 end
  
@@ -3862,6 +3878,29 @@ syntax, [pub22 con22]
 if ("`pub22'" == "") == ("`con22'" == "") {
 	di as err "Especifique exatamente uma versão dos microdados de 2022: pub22 ou con22"
 	exit 198
+}
+
+if "`pub22'" != "" {
+	* Variáveis não divulgadas (ou divulgadas com menor detalhe) no acesso público.
+	* Saídas ausentes permanecem missing; não imputamos valores que o arquivo não contém.
+	capture confirm variable P0160
+	if _rc clonevar P0160 = P0150
+	replace P0160 = . if P0160 == 9
+	capture confirm variable P0411
+	if _rc {
+		gen byte P0411 = P0410
+		recode P0411 (2=4) (3=12) (4=13) (5 6=2) (7=27) (8 9=32)
+	}
+	clonevar idade_faixa = P0180
+	replace idade_faixa = . if idade_faixa == 99
+	label var idade_faixa "faixa etária divulgada no acesso público (P0180)"
+	clonevar idade_ult_nasc_v_faixa = P0380
+	replace idade_ult_nasc_v_faixa = . if idade_ult_nasc_v_faixa == 99
+	label var idade_ult_nasc_v_faixa "faixa etária do último filho nascido vivo (acesso público)"
+	foreach var in P0181 P0190 P0510 P0580 P0590 P0620 P0630 P0750 P0970 P0980 {
+		capture confirm variable `var'
+		if _rc gen double `var' = .
+	}
 }
 
 /* A. ANO */
@@ -4663,8 +4702,10 @@ foreach var in rend_ocup_prin rend_todos_trab rend_total rend_outras_fontes {
 
 /* D.12. OUTRAS INFORMAÇÕES */
  
-drop P0030 P0040 P0050 P0060 P0070 P0080 P0090 P0120 P0130 P0180 P0220 P0230 P0240 P0250 P0260 P0270 P0290 P0300 P0310 P0380 P0390 P0400 P0410 P0450 P0470 P0500 P0530 P0560 P0600 P0650 P0680 P0690 P0710 P0730 P0740 P0760 P0770 P0780 P0810 P0820 P0830 P0840 P0850 P0860 P0910 P0920 P0950 P0960 P1010 P1020 P1030 P1040 P1060 P1070 P1090 P1130 P1140 P1150 P1160 P1170 P1180 P1190 P1200 P1210 P1220 MP*
-if "`con22'" != "" drop P0150
+foreach var in P0030 P0040 P0050 P0060 P0070 P0080 P0090 P0120 P0130 P0180 P0220 P0230 P0240 P0250 P0260 P0270 P0290 P0300 P0310 P0380 P0390 P0400 P0410 P0450 P0470 P0500 P0530 P0560 P0600 P0650 P0680 P0690 P0710 P0730 P0740 P0760 P0770 P0780 P0810 P0820 P0830 P0840 P0850 P0860 P0910 P0920 P0950 P0960 P1010 P1020 P1030 P1040 P1060 P1070 P1090 P1130 P1140 P1150 P1160 P1170 P1180 P1190 P1200 P1210 P1220 MP* {
+	capture drop `var'
+}
+if "`pub22'" != "" | "`con22'" != "" capture drop P0150
 
 order ano UF regiao munic id_dom ordem
 
